@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KARTHICK LIVE EARTH — 3D Universe Explorer</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040b;color:#fff;font-family:Arial,Helvetica,sans-serif}
+  #scene{position:fixed;inset:0} canvas{display:block}
+  .panel{position:fixed;z-index:2;left:22px;top:20px;max-width:min(440px,calc(100vw - 44px));padding:18px 20px;border:1px solid #ffffff25;border-radius:18px;background:linear-gradient(135deg,#07172ddd,#07101a99);backdrop-filter:blur(14px);box-shadow:0 12px 45px #0008}
+  h1{font-size:clamp(19px,3vw,28px);letter-spacing:2px;margin:0 0 7px;color:#8be9ff}
+  .sub{font-size:12px;color:#c0d6e9;line-height:1.5;margin-bottom:14px}
+  .buttons{display:flex;flex-wrap:wrap;gap:8px}
+  button{border:1px solid #55cfff66;background:#0b2a43;color:#e8faff;padding:9px 13px;border-radius:999px;cursor:pointer;font-weight:700;font-size:12px;transition:.2s}
+  button:hover,button.active{background:#087ca7;border-color:#8ceaff;box-shadow:0 0 18px #1ebcff66}
+  #info{position:fixed;z-index:2;right:20px;bottom:20px;max-width:300px;padding:12px 15px;border:1px solid #ffffff22;border-radius:14px;background:#06111dcc;color:#cdeaff;font-size:12px;line-height:1.55;backdrop-filter:blur(10px)}
+  #status{color:#77e6ff;font-weight:bold}
+  .hint{position:fixed;left:22px;bottom:20px;color:#a8c5d8;font-size:11px;z-index:2;text-shadow:0 1px 5px #000}
+  @media(max-width:600px){.panel{left:10px;top:10px;padding:14px}.hint{left:12px;bottom:10px}#info{right:10px;bottom:42px;max-width:220px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div class="panel">
+  <h1>KARTHICK LIVE EARTH</h1>
+  <div class="sub">Interactive 3D space explorer · Earth · Solar System · Galaxy</div>
+  <div class="buttons">
+    <button class="active" data-mode="earth">🌍 Earth</button>
+    <button data-mode="solar">🪐 Solar System</button>
+    <button data-mode="galaxy">🌌 Milky Way</button>
+    <button data-mode="universe">✨ Deep Universe</button>
+    <button id="home">⌂ Reset View</button>
+  </div>
+</div>
+<div id="info"><span id="status">EARTH MODE</span><br>Drag to rotate · Scroll to zoom<br>Illustrative 3D visualization. Live satellite, weather and location feeds are not connected.</div>
+<div class="hint">Use your mouse or touch to explore the 3D scene.</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const host=document.getElementById('scene');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x02040b);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,3000);
+camera.position.set(0,1.2,8);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.minDistance=2.3; controls.maxDistance=1800;
+scene.add(new THREE.AmbientLight(0x8aaacc,1.15));
+const sunLight=new THREE.DirectionalLight(0xffffff,2.7);sunLight.position.set(8,4,8);scene.add(sunLight);
+
+const loader=new THREE.TextureLoader();
+const earthGroup=new THREE.Group();scene.add(earthGroup);
+const earthGeo=new THREE.SphereGeometry(2,96,96);
+const earthMat=new THREE.MeshPhongMaterial({color:0xffffff,specular:0x333333,shininess:18});
+const earth=new THREE.Mesh(earthGeo,earthMat);earthGroup.add(earth);
+loader.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;earthMat.map=t;earthMat.needsUpdate=true});
+loader.load('https://threejs.org/examples/textures/planets/earth_normal_2048.jpg',t=>{earthMat.normalMap=t;earthMat.normalScale.set(.65,.65);earthMat.needsUpdate=true});
+const cloudMat=new THREE.MeshPhongMaterial({transparent:true,opacity:.28,depthWrite:false});
+const clouds=new THREE.Mesh(new THREE.SphereGeometry(2.025,96,96),cloudMat);earthGroup.add(clouds);
+loader.load('https://threejs.org/examples/textures/planets/earth_clouds_1024.png',t=>{cloudMat.map=t;cloudMat.alphaMap=t;cloudMat.needsUpdate=true});
+const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(2.09,64,64),new THREE.MeshBasicMaterial({color:0x3a9dff,transparent:true,opacity:.10,side:THREE.BackSide}));
+earthGroup.add(atmosphere);
+
+// Star field
+const starGeo=new THREE.BufferGeometry(), starPositions=[];
+for(let i=0;i<6500;i++){const r=350+Math.random()*900, a=Math.random()*Math.PI*2, z=Math.random()*2-1, q=Math.sqrt(1-z*z);starPositions.push(r*q*Math.cos(a),r*z,r*q*Math.sin(a))}
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xd8eaff,size:1.35,sizeAttenuation:true}));
+scene.add(stars);
+
+// Solar system, shown as a stylized scale (not to astronomical scale)
+const solarGroup=new THREE.Group();scene.add(solarGroup);
+const sun=new THREE.Mesh(new THREE.SphereGeometry(.75,48,48),new THREE.MeshBasicMaterial({color:0xffb52e}));
+solarGroup.add(sun);
+const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(.95,32,32),new THREE.MeshBasicMaterial({color:0xff8c22,transparent:true,opacity:.13,side:THREE.BackSide}));sun.add(sunGlow);
+const planets=[];
+const planetData=[
+ ['Mercury',1.25,.10,0x9b9995],['Venus',1.8,.17,0xe7b875],['Earth',2.5,.19,0x2687e8],
+ ['Mars',3.25,.14,0xc85b3b],['Jupiter',4.5,.43,0xd4ad82],['Saturn',5.8,.36,0xd9c18a],
+ ['Uranus',7.0,.27,0x7bd8df],['Neptune',8.1,.26,0x3d65d8]
+];
+planetData.forEach((p,i)=>{
+ const pivot=new THREE.Group();solarGroup.add(pivot);
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(p[2],40,32),new THREE.MeshStandardMaterial({color:p[3],roughness:.85}));
+ mesh.position.x=p[1];pivot.add(mesh);planets.push({pivot,mesh,speed:.12/(i+1),name:p[0]});
+ const ring=new THREE.Mesh(new THREE.RingGeometry(p[1]-.012,p[1]+.012,128),new THREE.MeshBasicMaterial({color:0x7b8ea5,transparent:true,opacity:.35,side:THREE.DoubleSide}));
+ ring.rotation.x=Math.PI/2;solarGroup.add(ring);
+ if(p[0]==='Saturn'){const sr=new THREE.Mesh(new THREE.RingGeometry(.5,.72,64),new THREE.MeshBasicMaterial({color:0xd9c18a,side:THREE.DoubleSide,transparent:true,opacity:.7}));sr.rotation.x=1.25;mesh.add(sr)}
+});
+
+// Spiral galaxy made of colored points
+const galaxyGroup=new THREE.Group();scene.add(galaxyGroup);
+const gPos=[],gColors=[];
+const arms=5;
+// Stylized spiral distribution of stars: a visual model, not a map of every real star.
+for(let i=0;i<42000;i++){
+ const radius=Math.pow(Math.random(),.58)*105;
+ const arm=Math.floor(Math.random()*arms);
+ const angle=arm*Math.PI*2/arms+radius*.105+(Math.random()-.5)*.38;
+ const spread=(Math.random()-.5)*radius*.10;
+ gPos.push(Math.cos(angle)*radius+spread, (Math.random()-.5)*Math.max(.5,radius*.045), Math.sin(angle)*radius+spread);
+ const c=new THREE.Color().setHSL(.52+Math.random()*.20,.68,.42+Math.random()*.35);gColors.push(c.r,c.g,c.b);
+}
+const gGeo=new THREE.BufferGeometry();gGeo.setAttribute('position',new THREE.Float32BufferAttribute(gPos,3));gGeo.setAttribute('color',new THREE.Float32BufferAttribute(gColors,3));
+const galaxy=new THREE.Points(gGeo,new THREE.PointsMaterial({size:.34,vertexColors:true,transparent:true,opacity:.94,depthWrite:false}));galaxyGroup.add(galaxy);
+const core=new THREE.Mesh(new THREE.SphereGeometry(3.2,32,32),new THREE.MeshBasicMaterial({color:0xffd6a0,transparent:true,opacity:.32}));galaxyGroup.add(core);
+galaxyGroup.rotation.x=.28;
+
+// Deep-universe scene: layered star depths and colorful nebula clouds.
+const universeGroup=new THREE.Group();scene.add(universeGroup);
+const nebulae=[];
+const nebulaColors=[0x345dff,0x8b36c9,0x1b9eb5,0xd34b9a,0x7954ff];
+for(let i=0;i<18;i++){
+ const material=new THREE.SpriteMaterial({color:nebulaColors[i%nebulaColors.length],transparent:true,opacity:.10+Math.random()*.10,depthWrite:false,blending:THREE.AdditiveBlending});
+ const sprite=new THREE.Sprite(material);
+ sprite.position.set((Math.random()-.5)*700,(Math.random()-.5)*420,(Math.random()-.5)*700);
+ const s=35+Math.random()*100;sprite.scale.set(s,s*.7,1);
+ universeGroup.add(sprite);nebulae.push(sprite);
+}
+const farStarsGeo=new THREE.BufferGeometry(),farStars=[];
+for(let i=0;i<24000;i++){
+ const r=150+Math.random()*800,a=Math.random()*Math.PI*2,z=Math.random()*2-1,q=Math.sqrt(1-z*z);
+ farStars.push(r*q*Math.cos(a),r*z,r*q*Math.sin(a));
+}
+farStarsGeo.setAttribute('position',new THREE.Float32BufferAttribute(farStars,3));
+universeGroup.add(new THREE.Points(farStarsGeo,new THREE.PointsMaterial({color:0xe2edff,size:1.1,transparent:true,opacity:.95,sizeAttenuation:false})));
+
+let mode='earth';
+function setMode(next){
+ mode=next;earthGroup.visible=next==='earth';solarGroup.visible=next==='solar';galaxyGroup.visible=next==='galaxy';
+ document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===next));
+ document.getElementById('status').textContent=next.toUpperCase()+' MODE';
+ controls.target.set(0,0,0);
+ if(next==='earth'){camera.position.set(0,1.2,8);controls.maxDistance=30;document.getElementById('info').innerHTML='<span id="status">EARTH MODE</span><br>Drag to rotate · Scroll to zoom<br>Earth texture and cloud layer are animated.'}
+ if(next==='solar'){camera.position.set(0,9,17);controls.maxDistance=80;document.getElementById('info').innerHTML='<span id="status">SOLAR SYSTEM MODE</span><br>Explore the Sun and eight planets.<br>Planet sizes and distances are illustrative, not to scale.'}
+ if(next==='galaxy'){camera.position.set(0,55,145);controls.maxDistance=500;document.getElementById('info').innerHTML='<span id="status">GALAXY VIEW MODE</span><br>Explore a stylized spiral galaxy and star field.<br>The observable universe is far larger than this visualization.'}
+ controls.update();
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+document.getElementById('home').addEventListener('click',()=>setMode(mode));
+setMode('earth');
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);const t=clock.getElapsedTime();
+ earth.rotation.y+=.0015;clouds.rotation.y+=.0019;
+ planets.forEach(p=>{p.pivot.rotation.y=t*p.speed;p.mesh.rotation.y+=.008});
+ sun.rotation.y+=.001;galaxy.rotation.y+=.0007;universeGroup.rotation.y+=.000035;stars.rotation.y+=.000015;
+ nebulae.forEach((n,i)=>{n.material.opacity=.09+.045*Math.sin(t*.35+i)});
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
